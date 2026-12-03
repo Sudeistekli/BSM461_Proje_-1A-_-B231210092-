@@ -1,0 +1,15 @@
+﻿SENARYO KARTI ┬À grup B231210092 ┬À ┼şablon log
+ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+Sistem             bir e-ticaret sitesi
+Ortalama h─▒z       saniyede 300 istek
+Tepe y├╝k           en yo─şun saatte ortalaman─▒n 2 kat─▒
+Uyar─▒ s├╝resi       ak─▒┼ş sorusunun cevab─▒ en ge├ğ 120 saniyede ├ğ─▒kmal─▒
+Ge├ğ veri           olaylar─▒n %5'i en fazla 2 dakika ge├ğ gelir
+Kay─▒p s─▒n─▒r─▒       say─▒ma girmeyen (ge├ğ kal─▒p at─▒lan): olaylar─▒n en fazla %1'i
+Saklama            ham veri 365 g├╝n saklan─▒r
+Servis sorgusu     p99 en fazla 200 ms
+ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+Bu kart sizin sisteminizin GER├çEK ko┼şullar─▒d─▒r. ├ûl├ğek (Z1), Kafka b├Âl├╝m say─▒s─▒ ve watermark (Z8),
+servis deposu (Z6) kararlar─▒n─▒z─▒ bu say─▒lara dayand─▒r─▒n. Kitteki veri bu sistemin bilgisayar─▒n─▒za
+s─▒─şacak kadar k├╝├ğ├╝lt├╝lm├╝┼ş bir ├Ârne─şidir: h─▒z─▒ --hiz ile siz se├ğersiniz; ge├ğ veri oran─▒ ve gecikmesi
+bu karttaki gibidir. Ko┼şullar birbiriyle ├ğeli┼şebilir ÔÇö hangisinden ├Âd├╝n verdi─şinizi gerek├ğelendirin.
