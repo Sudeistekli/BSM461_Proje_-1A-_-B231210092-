@@ -41,3 +41,10 @@ adim8,toplu_is_oncesi_s,23.478,s
 adim9,mongo_sorgu_ort_ms,540.161,ms
 adim9,mongo_ic_sorgu_ort_ms,1.4,ms
 adim9,mongo_ic_sorgu_p99_ms,12,ms
+adim7,tekrar_eden_siparis_id,<deger>,satir
+adim8,toplu_is_oncesi_ort_s,<ortalama_deger>,s
+adim8,toplu_is_sonrasi_ort_s,<ortalama_deger>,s
+adim10,delta_v0_satir_sayisi,<deger>,satir
+adim10,delta_son_satir_sayisi,<deger>,satir
+adim10,ctrlc_delta_satir_sayisi,15000000,satir
+adim10,ctrlc_parquet_parca_sayisi,0,adet
