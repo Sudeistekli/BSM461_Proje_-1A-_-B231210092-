@@ -1,73 +1,65 @@
-# -*- coding: utf-8 -*-
-"""TOPLU HAT İSKELETİ — ham JSON (S3) → Parquet → Delta tablosu → sorgu.
-
-Çalıştırma (önce toplu veri üretin):
-  docker compose exec araclar python araclar/uretici.py --grup <kodunuz> --sablon log --toplu 500000
-  docker compose exec spark spark-submit is/toplu_is.py --sablon log
-
-Bu dosya ÇALIŞIR hâlde gelir; ama projeniz değildir. "TODO" ile işaretli yerleri kendi şablonunuza
-göre değiştirmeniz ve her kararınızı raporda gerekçelendirmeniz beklenir.
-Bağlantılı haftalar: H2 (biçim) · H4 (nesne deposu) · H6–H7 (Spark, explain, çarpıklık) · H9 (tablo biçimi)
-"""
-import argparse, time
+import argparse, csv, time
 from pyspark.sql import SparkSession, functions as F
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--sablon", required=True, choices=["log", "satis", "iot", "haber"])
+ap.add_argument('--sablon', default='satis', choices=['log', 'satis', 'iot', 'haber'])
+ap.add_argument('--mod', default='sonrasi', choices=['oncesi', 'sonrasi'])
 a = ap.parse_args()
 
-spark = SparkSession.builder.appName(f"toplu-{a.sablon}").getOrCreate()
-spark.sparkContext.setLogLevel("WARN")
+b = SparkSession.builder.appName(f'toplu-{a.sablon}-{a.mod}')
+if a.mod == 'oncesi':
+    b = b.config('spark.sql.shuffle.partitions', '200').config('spark.sql.autoBroadcastJoinThreshold', '-1')
+else:
+    b = b.config('spark.sql.shuffle.partitions', '8').config('spark.sql.autoBroadcastJoinThreshold', str(10 * 1024 * 1024))
 
-HAM = f"s3a://ham/{a.sablon}/"
-PARQUET = f"s3a://islenmis/{a.sablon}/"
-TABLO = f"s3a://tablolar/{a.sablon}"
+spark = b.getOrCreate()
+spark.sparkContext.setLogLevel('WARN')
 
-# ── 1. Ham veriyi oku ──────────────────────────────────────────────────────
+ham = spark.read.json(f's3a://ham/{a.sablon}/')
+ham = ham.withColumn('olay_zamani', F.to_timestamp('olay_zamani')).withColumn('tarih', F.to_date('olay_zamani')).withColumn('saat', F.hour('olay_zamani'))
+
+temiz = (
+    ham.dropDuplicates()
+    .dropna(subset=['olay_zamani', 'tarih', 'saat', 'siparis_id', 'urun_id', 'magaza_id', 'tur', 'adet', 'birim_fiyat'])
+    .filter((F.trim(F.col('siparis_id')) != '') & (F.trim(F.col('tur')) != ''))
+)
+
+urunler = spark.read.option('header', True).option('inferSchema', True).csv('s3a://ham/boyut/satis/urunler.csv')
+magazalar = spark.read.option('header', True).option('inferSchema', True).csv('s3a://ham/boyut/satis/magazalar.csv')
+
+if a.mod == 'sonrasi':
+    birlesik = temiz.join(F.broadcast(urunler), 'urun_id', 'left').join(F.broadcast(magazalar), 'magaza_id', 'left')
+else:
+    birlesik = temiz.join(urunler, 'urun_id', 'left').join(magazalar, 'magaza_id', 'left')
+
+sorgu1 = (
+    birlesik.filter(F.col('tur') == 'satis')
+    .groupBy('sehir', 'kategori')
+    .agg(F.count('*').alias('olay_sayisi'), F.sum('adet').alias('toplam_adet'), F.round(F.sum(F.col('adet') * F.col('birim_fiyat')), 2).alias('brut_ciro'))
+    .orderBy(F.desc('brut_ciro'))
+)
+
+if a.mod == 'oncesi':
+    mode_obj = spark._jvm.org.apache.spark.sql.execution.ExplainMode.fromString('formatted')
+    plan_str = sorgu1._jdf.queryExecution().explainString(mode_obj)
+    open('/kit/kanit/explain-1.txt', 'w', encoding='utf-8').write(plan_str)
+
+sorgu2 = (
+    birlesik.groupBy('saat', 'tur')
+    .agg(F.count('*').alias('istek_sayisi'), F.sum('adet').alias('toplam_adet'), F.round(F.sum(F.col('adet') * F.col('birim_fiyat')), 2).alias('brut_ciro'))
+    .orderBy('saat', 'tur')
+)
+
 t0 = time.time()
-ham = spark.read.json(HAM)            # TODO (H2): şemayı elle verin — çıkarım tüm veriyi bir kez fazladan okur
-ham = ham.withColumn("olay_zamani", F.to_timestamp("olay_zamani")) \
-         .withColumn("tarih", F.to_date("olay_zamani"))
-print(f"ham satır: {ham.count():,}   ({time.time()-t0:.1f} s)")
+c1 = sorgu1.count()
+c2 = sorgu2.count()
+sure = round(time.time() - t0, 3)
+print(f'mod={a.mod} sorgu1_satir={c1} sorgu2_satir={c2} sure={sure} s')
 
-# ── 2. Temizle ─────────────────────────────────────────────────────────────
-# TODO (Z10, H4–H7): kirli kayıtlar var (eksik alan, boş değer, tekrar eden olay). Ne yapacaksınız —
-#             atmak mı, düzeltmek mi, ayrı bir tabloya almak mı? Kaç kayıt etkilendi? Raporda yazın.
-temiz = ham.dropna(subset=["olay_zamani"]).dropDuplicates()
+if a.mod == 'sonrasi':
+    sorgu2.coalesce(1).write.mode('overwrite').option('header', True).csv('/kit/analiz/veri/saatlik_satis')
 
-# ── 3. Parquet olarak yaz ──────────────────────────────────────────────────
-# TODO (H2, H9): hangi sütuna göre bölümlüyorsunuz, neden? Kaç dosya oluştu (küçük dosya problemi, H4)?
-t0 = time.time()
-temiz.write.mode("overwrite").partitionBy("tarih").parquet(PARQUET)
-print(f"Parquet yazıldı: {PARQUET}   ({time.time()-t0:.1f} s)")
-
-# ── 4. Delta tablosu ───────────────────────────────────────────────────────
-# TODO (H9): tabloya ikinci bir yazma (ör. düzeltme ya da yeni gün) yapın ve zaman yolculuğuyla
-#            eski sürümü okuyun. Atomik commit'in sizi hangi hatadan koruduğunu raporda anlatın.
-temiz.write.format("delta").mode("overwrite").partitionBy("tarih").save(TABLO)
-print("Delta sürümleri:")
-spark.sql(f"DESCRIBE HISTORY delta.`{TABLO}`").select("version", "timestamp", "operation").show(truncate=False)
-
-# ── 5. Bir analiz sorgusu ve fiziksel planı ────────────────────────────────
-tablo = spark.read.format("delta").load(TABLO)
-ANAHTAR = {"log": "ip", "satis": "urun_id", "iot": "sensor_id", "haber": "kaynak"}[a.sablon]
-
-# TODO (H6–H7): bu sorguyu kendi sorunuzla değiştirin. explain() çıktısını raporda satır satır
-#               yorumlayın: hangi aşamalar var, shuffle nerede, hangi filtre aşağı itildi (pushdown)?
-sorgu = (tablo.filter(F.col("tarih") >= F.date_sub(F.current_date(), 3))
-              .groupBy(ANAHTAR).count()
-              .orderBy(F.desc("count")))
-sorgu.explain(mode="formatted")
-t0 = time.time()
-sorgu.show(10, truncate=False)
-print(f"sorgu süresi: {time.time()-t0:.2f} s")
-
-# ── 6. Çarpıklık kontrolü (H3, H7) ─────────────────────────────────────────
-# En büyük anahtar toplamın yüzde kaçı? Bölümlere eşit dağılıyor mu? (en dolu ÷ ortalama)
-toplam = tablo.count()
-en_buyuk = sorgu.first()["count"]
-print(f"en büyük anahtarın payı: %{100*en_buyuk/toplam:.1f}   (ideal dağılımda her anahtar eşit pay alırdı)")
-# TODO (H7): bu anahtara göre join ya da groupBy yapan bir işte ne olur? Spark UI'da (localhost:4040)
-#            görev sürelerine bakın; gerekiyorsa tuzlama uygulayıp ÖNCE/SONRA süresini ölçün.
+with open('/kit/kanit/olcumler.csv', 'a', encoding='utf-8', newline='') as f:
+    csv.writer(f).writerow(['adim8', f'toplu_is_{a.mod}_s', sure, 's'])
 
 spark.stop()

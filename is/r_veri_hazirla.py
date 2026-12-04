@@ -1,0 +1,12 @@
+from pyspark.sql import SparkSession, functions as F
+spark = SparkSession.builder.appName("r-veri").config("spark.sql.shuffle.partitions","8").getOrCreate()
+spark.sparkContext.setLogLevel("WARN")
+ham = spark.read.json("s3a://ham/satis/").withColumn("olay_zamani", F.to_timestamp("olay_zamani")).withColumn("saat", F.hour("olay_zamani"))
+temiz = ham.dropDuplicates().dropna(subset=["olay_zamani","saat","siparis_id","urun_id","magaza_id","tur","adet","birim_fiyat"]).filter((F.trim(F.col("siparis_id")) != "") & (F.trim(F.col("tur")) != ""))
+urunler = spark.read.option("header",True).option("inferSchema",True).csv("s3a://ham/boyut/satis/urunler.csv")
+magazalar = spark.read.option("header",True).option("inferSchema",True).csv("s3a://ham/boyut/satis/magazalar.csv")
+birlesik = temiz.join(F.broadcast(urunler), "urun_id", "left").join(F.broadcast(magazalar), "magaza_id", "left")
+sorgu1_top = birlesik.filter(F.col("tur") == "satis").groupBy("sehir","kategori").agg(F.count("*").alias("olay_sayisi"), F.sum("adet").alias("toplam_adet"), F.round(F.sum(F.col("adet")*F.col("birim_fiyat")),2).alias("brut_ciro")).orderBy(F.desc("brut_ciro")).limit(15)
+sorgu1_top.coalesce(1).write.mode("overwrite").option("header",True).csv("/kit/analiz/veri/sehir_kategori_ciro")
+spark.stop()
+print("R_VERI_HAZIR")

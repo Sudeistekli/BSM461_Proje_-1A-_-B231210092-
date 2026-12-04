@@ -1,0 +1,5 @@
+library(readr); library(dplyr); library(ggplot2)
+dosya <- list.files("analiz/veri/sehir_kategori_ciro", pattern = "part-.*\\.csv$", full.names = TRUE)
+df <- read_csv(dosya, show_col_types = FALSE) %>% mutate(etiket = paste(sehir, kategori, sep = " - ")) %>% arrange(desc(brut_ciro)) %>% slice_head(n = 10)
+ggplot(df, aes(x = reorder(etiket, brut_ciro), y = brut_ciro)) + geom_col() + coord_flip() + labs(title = "Sekil 2. En yuksek brut ciro getiren sehir-kategori kirilimlari", x = "Sehir - Kategori", y = "Brut Ciro") + theme_minimal()
+ggsave("analiz/sekil2.png", width = 8, height = 4.5, dpi = 150)

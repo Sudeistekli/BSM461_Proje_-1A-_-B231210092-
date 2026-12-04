@@ -1,0 +1,10 @@
+=== DESCRIBE HISTORY ===
+v=3 / ts=2026-12-04 21:36:18.007000 / op=WRITE / metrics={'numOutputRows': '5', 'numOutputBytes': '1771', 'numFiles': '1'}
+v=2 / ts=2026-12-04 21:36:17.081000 / op=WRITE / metrics={'numOutputRows': '15', 'numOutputBytes': '2097', 'numFiles': '1'}
+v=1 / ts=2026-12-04 21:34:55.139000 / op=WRITE / metrics={'numOutputRows': '5', 'numOutputBytes': '1771', 'numFiles': '1'}
+v=0 / ts=2026-12-04 21:34:53.947000 / op=WRITE / metrics={'numOutputRows': '15', 'numOutputBytes': '2097', 'numFiles': '1'}
+
+=== VERSION AS OF ===
+version=0 satir=15
+version=1 satir=20
+guncel satir=20

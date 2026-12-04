@@ -1,0 +1,5 @@
+library(readr); library(dplyr); library(ggplot2)
+dosya <- list.files("analiz/veri/saatlik_satis", pattern = "part-.*\\.csv$", full.names = TRUE)
+df <- read_csv(dosya, show_col_types = FALSE) %>% filter(tur == "satis") %>% group_by(saat) %>% summarise(istek_sayisi = sum(istek_sayisi, na.rm = TRUE), .groups = "drop")
+ggplot(df, aes(x = saat, y = istek_sayisi)) + geom_line() + geom_point() + scale_x_continuous(breaks = 0:23) + labs(title = "Sekil 1. Gunun saatine gore satis istek sayisi", x = "Saat", y = "Istek sayisi") + theme_minimal()
+ggsave("analiz/sekil1.png", width = 8, height = 4.5, dpi = 150)
